@@ -25,6 +25,8 @@ import ScrollFade from "../../components/ScrollFade";
 import { useRoom } from "../../services/RoomProvider";
 import PublicLobby from "../quickplay/PublicLobby";
 import NameInput from "./NameInput";
+import { makeSeatKey, soloHostLineCopy } from "../quickplay/quickPlayModel";
+import { getVisitorId } from "../../utils/visitorId";
 
 /**
  * Lobby route: Quick Play rooms get the hostless waiting screen, private rooms
@@ -46,7 +48,7 @@ function PrivateLobby() {
   // const socket = useSocket();
   const navigate = useNavigate();
   const { gameCode: routeGameCode } = useParams();
-  const { session, updateSession, clearSession } = useSession();
+  const { session, updateSession, clearSession, createSession } = useSession();
   const { showToast } = useToast();
   const [gameCode, setGameCode] = useState(routeGameCode || "");
   // Latest nickname draft from NameInput, kept in a ref so typing does not
@@ -71,8 +73,20 @@ function PrivateLobby() {
   const serverReady = me?.isReady ?? false;
   const isReady = readyOverride ?? serverReady;
   const allPlayersReady = players.every((player) => player.isReady);
+  // A host sitting alone is told when people are waiting in Quick Play.
+  // Subscribed only while alone, so a filled lobby does not hold the query.
+  const aloneAsHost = isHost && players.length === 1;
+  const waitingQuery = useQuery(api.quickPlay.waitingCount, aloneAsHost ? {} : "skip");
+  const [joiningQuickPlay, setJoiningQuickPlay] = useState(false);
+  // Set while moving to Quick Play, so the session check below does not
+  // read the seat change as an expired session.
+  const leavingForQuickPlayRef = useRef(false);
+  const quickPlayLine = aloneAsHost
+    ? soloHostLineCopy({ waiting: waitingQuery?.waiting, joining: joiningQuickPlay })
+    : null;
   const updatePlayerName = useMutation(api.game.rooms.updatePlayerName);
   const leaveGame = useMutation(api.game.rooms.leaveGame);
+  const joinQuickPlay = useMutation(api.quickPlay.join);
   const kickPlayer = useMutation(api.game.rooms.kickPlayer);
   const startGame = useMutation(api.game.flow.startGame);
   const updateSettings = useMutation(api.game.rooms.updateSettings);
@@ -234,7 +248,7 @@ function PrivateLobby() {
    */
   useEffect(() => {
     // Wait for players query to load and session to exist
-    if (!session?.playerId || players.length === 0) return;
+    if (!session?.playerId || players.length === 0 || leavingForQuickPlayRef.current) return;
 
     const playerExists = players.some(p => p.playerId === session.playerId);
     if (!playerExists) {
@@ -243,6 +257,42 @@ function PrivateLobby() {
       navigate("/", { replace: true });
     }
   }, [players, session?.playerId, clearSession, navigate, showToast]);
+
+  /**
+   * Moves a host who is alone into the open Quick Play room. The Quick Play
+   * seat is taken first, so a failed join leaves this lobby as it was.
+   */
+  const handleJoinQuickPlay = async () => {
+    if (joiningQuickPlay || !gameCode || !session?.playerId || !session?.connectionId) return;
+    setJoiningQuickPlay(true);
+    const fail = (message) => {
+      leavingForQuickPlayRef.current = false;
+      setJoiningQuickPlay(false);
+      showToast(message || "Couldn't find a game. Please try again.", "error");
+    };
+    try {
+      const playerId = crypto.randomUUID();
+      const seatKey = makeSeatKey();
+      const visitorId = getVisitorId();
+      const res = await joinQuickPlay({
+        playerId,
+        connectionId: session.connectionId,
+        seatKey,
+        visitorId: visitorId && visitorId !== "anon" ? visitorId : undefined,
+      });
+      if (!res?.success) return fail(res?.message);
+      leavingForQuickPlayRef.current = true;
+      const oldSeat = { code: gameCode, playerId: session.playerId, connectionId: session.connectionId };
+      captureGameEvent("lobby_left", gameProperties({ code: gameCode, room, players, session }));
+      createSession({ gameCode: res.code, playerId, playerName: res.name, lastPhase: "lobby", seatKey });
+      navigate(`/lobby/${res.code}`, { replace: true });
+      // Leave after the route has moved: an emptied private room is deleted,
+      // and the route guard sends anyone still on a deleted room home.
+      leaveGame(oldSeat).catch(() => {});
+    } catch {
+      fail();
+    }
+  };
 
   /**
    * Handles leaving the game and returning to home
@@ -516,6 +566,18 @@ function PrivateLobby() {
                   className="mt-4 w-full rounded-md border border-dashed border-gray-600 px-4 py-3 text-left text-sm text-gray-400 hover:border-gray-400 hover:text-white transition-colors"
                 >
                   Invite a friend to get started
+                </button>
+              )}
+              {quickPlayLine && (
+                <button
+                  type="button"
+                  data-vital="quick-play"
+                  onClick={handleJoinQuickPlay}
+                  disabled={joiningQuickPlay}
+                  aria-live="polite"
+                  className="mt-3 w-full px-4 text-left text-sm text-gray-400 hover:text-white hover:underline disabled:opacity-60 disabled:no-underline transition-colors"
+                >
+                  {quickPlayLine}
                 </button>
               )}
             </ScrollFade>

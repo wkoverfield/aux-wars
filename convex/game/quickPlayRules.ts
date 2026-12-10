@@ -15,7 +15,7 @@ export const COUNTDOWN_MS = 30_000;
 export const COUNTDOWN_EXTEND_MS = 10_000;
 /** ...but never past this long after the countdown armed. */
 export const COUNTDOWN_MAX_MS = 60_000;
-/** With exactly two players, offer a 1v1 after this long. */
+/** A declined 1v1 offer reopens after this long (the first offer opens at once). */
 export const ONE_V_ONE_OFFER_MS = 60_000;
 /** Results screen auto-advances to the next round after this long. */
 export const AUTO_ADVANCE_MS = 8_000;

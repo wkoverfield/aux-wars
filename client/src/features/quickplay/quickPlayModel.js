@@ -19,6 +19,17 @@ export function homeLineCopy({ waiting, joining }) {
   return `No friends? Quick Play (${n} waiting)`;
 }
 
+/**
+ * Private lobby line for a host sitting alone while people wait in Quick
+ * Play. Null when nobody is waiting, so the line is not shown.
+ */
+export function soloHostLineCopy({ waiting, joining }) {
+  const n = typeof waiting === "number" && waiting > 0 ? Math.floor(waiting) : 0;
+  if (joining) return "Finding a game…";
+  if (n === 0) return null;
+  return `Nobody to play with? Join ${n} waiting in Quick Play`;
+}
+
 /** Whole seconds left until `targetMs` (never negative; null when unset). */
 export function secondsUntil(targetMs, nowMs) {
   if (typeof targetMs !== "number" || !Number.isFinite(targetMs)) return null;

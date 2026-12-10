@@ -16,11 +16,13 @@ vi.mock("convex/react", () => ({
   useQuery: (ref, args) => (args === "skip" ? undefined : queryResults[getFunctionName(ref)]),
   useMutation: (ref) => mutationFor(getFunctionName(ref)),
 }));
+const createSession = vi.fn();
 vi.mock("../../hooks/useSession", () => ({
   useSession: () => ({
     session: { playerId: "p1", connectionId: "c1", playerName: "Wil" },
     clearSession: vi.fn(),
     updateSession: vi.fn(),
+    createSession,
   }),
 }));
 vi.mock("../../hooks/useHeartbeat", () => ({ useHeartbeat: () => {} }));
@@ -170,6 +172,69 @@ describe("Lobby ready and nickname", () => {
     fireEvent.change(input, { target: { value: "Kay2" } });
     await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); });
     expect(mutationFor(UPDATE)).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Lobby Quick Play line for a host who is alone", () => {
+  const JOIN = "quickPlay:join";
+  const LEAVE = "game/rooms:leaveGame";
+  const line = () => screen.queryByRole("button", { name: /Quick Play/ });
+
+  beforeEach(() => {
+    for (const key of Object.keys(mutations)) delete mutations[key];
+    showToast.mockClear();
+    createSession.mockClear();
+    queryResults["game/rooms:getRoomByCode"] = { room: { settings: {} } };
+    queryResults["game/rooms:getPlayers"] = [{ playerId: "p1", name: "Wil", isHost: true, isReady: false }];
+    queryResults["quickPlay:waitingCount"] = { waiting: 2 };
+  });
+
+  afterEach(() => {
+    cleanup();
+    delete queryResults["quickPlay:waitingCount"];
+  });
+
+  it("shows when people are waiting in Quick Play", () => {
+    render(ui());
+    expect(line().textContent).toBe("Nobody to play with? Join 2 waiting in Quick Play");
+  });
+
+  it("is hidden when nobody is waiting", () => {
+    queryResults["quickPlay:waitingCount"] = { waiting: 0 };
+    render(ui());
+    expect(line()).toBeNull();
+  });
+
+  it("is hidden once a second player is in the room, and from non-hosts", () => {
+    setPlayers();
+    const { unmount } = render(ui());
+    expect(line()).toBeNull();
+    unmount();
+    queryResults["game/rooms:getPlayers"] = [{ playerId: "p1", name: "Wil", isHost: false, isReady: false }];
+    render(ui());
+    expect(line()).toBeNull();
+  });
+
+  it("takes a Quick Play seat, then leaves the private room", async () => {
+    mutations[JOIN] = vi.fn(async () => ({ success: true, code: "QP1234", name: "Loud Otter" }));
+    render(ui());
+    await act(async () => { fireEvent.click(line()); });
+    expect(mutations[JOIN]).toHaveBeenCalledTimes(1);
+    expect(mutations[JOIN].mock.calls[0][0]).toMatchObject({ connectionId: "c1" });
+    expect(mutations[LEAVE]).toHaveBeenCalledWith({ code: "ABC123", playerId: "p1", connectionId: "c1" });
+    expect(createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ gameCode: "QP1234", playerName: "Loud Otter", lastPhase: "lobby" })
+    );
+  });
+
+  it("stays in the private room when Quick Play refuses the seat", async () => {
+    mutations[JOIN] = vi.fn(async () => ({ success: false, message: "Slow down" }));
+    render(ui());
+    await act(async () => { fireEvent.click(line()); });
+    expect(mutations[LEAVE]).not.toHaveBeenCalled();
+    expect(createSession).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith("Slow down", "error");
+    expect(line().disabled).toBe(false);
   });
 });
 

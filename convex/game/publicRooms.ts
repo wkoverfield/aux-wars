@@ -32,8 +32,9 @@ import {
  * Lobby rule: wait with 2; at 3 a countdown arms (startsAt); each join pushes
  * it back by up to COUNTDOWN_EXTEND_MS, never past COUNTDOWN_MAX_MS after it
  * armed; dropping under 3 cancels it; 6 starts at once. With exactly 2 a 1v1
- * offer fires after ONE_V_ONE_OFFER_MS and starts only when both accept. A
- * unanimous "Start now" vote (2+ players) starts at once.
+ * offer opens at once and starts only when both accept; a declined offer
+ * closes for both and reopens after ONE_V_ONE_OFFER_MS. A unanimous
+ * "Start now" vote (2+ players) starts at once.
  *
  * Every timer stores its fire time on the room and schedules a guarded
  * internal mutation that no-ops unless the stored value still matches, so a
@@ -268,8 +269,14 @@ export async function reconcileLobby(ctx: MutationCtx, room: Room, players: Play
     countdownArmedAt = undefined;
   }
 
+  let offerOpened = false;
   if (n === 2) {
-    if (!oneVOneOffered && oneVOneOfferAt === undefined) oneVOneOfferAt = t + ONE_V_ONE_OFFER_MS;
+    // A pending oneVOneOfferAt means the offer was declined and is waiting to reopen.
+    if (!oneVOneOffered && oneVOneOfferAt === undefined) {
+      oneVOneOffered = true;
+      oneVOneAccepts = [];
+      offerOpened = true;
+    }
   } else {
     oneVOneOfferAt = undefined;
     oneVOneOffered = false;
@@ -294,6 +301,7 @@ export async function reconcileLobby(ctx: MutationCtx, room: Room, players: Play
       startsAt: patch.startsAt,
     });
   }
+  if (offerOpened) await track(ctx, "quickplay_1v1_offered", { roomCode: room.code });
   if (patch.oneVOneOfferAt !== undefined) {
     await ctx.scheduler.runAfter(patch.oneVOneOfferAt - t, internal.quickPlay.fireOneVOneOffer, {
       code: room.code,
