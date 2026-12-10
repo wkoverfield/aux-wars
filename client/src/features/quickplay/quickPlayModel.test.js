@@ -8,6 +8,7 @@ import {
   lobbyStatus,
   makeSeatKey,
   secondsUntil,
+  soloHostLineCopy,
   startNowLabel,
   tallyFor,
 } from "./quickPlayModel";
@@ -35,6 +36,21 @@ describe("homepage line", () => {
 
   it("switches to the joining state while the seat is being found", () => {
     expect(homeLineCopy({ waiting: 3, joining: true })).toBe("Finding a game…");
+  });
+});
+
+describe("solo host line", () => {
+  it("is hidden when nobody is waiting in Quick Play", () => {
+    expect(soloHostLineCopy({ waiting: 0 })).toBeNull();
+    expect(soloHostLineCopy({ waiting: undefined })).toBeNull();
+  });
+
+  it("names how many are waiting", () => {
+    expect(soloHostLineCopy({ waiting: 2 })).toBe("Nobody to play with? Join 2 waiting in Quick Play");
+  });
+
+  it("stays up as the joining state even if the count drops", () => {
+    expect(soloHostLineCopy({ waiting: 0, joining: true })).toBe("Finding a game…");
   });
 });
 

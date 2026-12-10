@@ -403,14 +403,13 @@ describe("start rule", () => {
 });
 
 describe("1v1 offer", () => {
-  test("offered after ~60s with exactly two; starts only when both accept", async () => {
+  test("offered as soon as there are exactly two; starts only when both accept", async () => {
     const t = setup();
     const { code } = await join(t, "p1");
-    await join(t, "p2");
-    await advance(t, ONE_V_ONE_OFFER_MS - 1000);
     expect((await room(t, code))!.oneVOneOffered).toBeFalsy();
-    await advance(t, 1000);
+    await join(t, "p2");
     expect((await room(t, code))!.oneVOneOffered).toBe(true);
+    await advance(t, 0);
     expect(await events(t, "quickplay_1v1_offered")).toHaveLength(1);
 
     const respond = (id: string, accept: boolean) =>
@@ -423,11 +422,47 @@ describe("1v1 offer", () => {
     expect(await events(t, "quickplay_1v1_accepted")).toHaveLength(1);
   });
 
+  test("a declined offer closes for both and reopens after the delay", async () => {
+    const t = setup();
+    const { code } = await join(t, "p1");
+    await join(t, "p2");
+    const respond = (id: string, accept: boolean) =>
+      t.mutation(api.quickPlay.respondOneVOne, { code, playerId: id, connectionId: conn(id), accept });
+    await respond("p1", true);
+    await respond("p2", false);
+    let r = (await room(t, code))!;
+    expect(r.phase).toBe("lobby");
+    expect(r.oneVOneOffered).toBe(false);
+    expect(r.oneVOneAccepts).toEqual([]);
+    await advance(t, ONE_V_ONE_OFFER_MS - 1000);
+    expect((await room(t, code))!.oneVOneOffered).toBe(false);
+    await advance(t, 1000);
+    r = (await room(t, code))!;
+    expect(r.oneVOneOffered).toBe(true);
+    expect(await events(t, "quickplay_1v1_offered")).toHaveLength(2);
+  });
+
+  test("the offer reopens at once when a third player comes and goes", async () => {
+    const t = setup();
+    const { code } = await join(t, "p1");
+    await join(t, "p2");
+    for (const id of ["p1", "p2"]) {
+      await t.mutation(api.presence.heartbeat, { roomId: code, userId: id, sessionId: `s-${id}`, interval: 30_000 });
+    }
+    await join(t, "p3");
+    let r = (await room(t, code))!;
+    expect(r.oneVOneOffered).toBe(false);
+    expect(r.startsAt).toBeDefined();
+    await t.mutation(api.game.rooms.leaveGame, { code, playerId: "p3", connectionId: conn("p3") });
+    r = (await room(t, code))!;
+    expect(r.startsAt).toBeUndefined();
+    expect(r.oneVOneOffered).toBe(true);
+  });
+
   test("a decline withdraws the offer; a third player clears it and arms the countdown", async () => {
     const t = setup();
     const { code } = await join(t, "p1");
     await join(t, "p2");
-    await advance(t, ONE_V_ONE_OFFER_MS);
     await t.mutation(api.quickPlay.respondOneVOne, { code, playerId: "p1", connectionId: conn("p1"), accept: false });
     let r = (await room(t, code))!;
     expect(r.oneVOneOffered).toBe(false);
