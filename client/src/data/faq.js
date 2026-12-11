@@ -12,7 +12,7 @@ export const FAQ = [
   },
   {
     q: 'How many people can play?',
-    a: '2 to 8 players per room, and 1v1 works. No one around? Quick Play puts you in a room with other players.',
+    a: '2 to 12 players per room, and 1v1 works. No one around? Quick Play puts you in a room with other players.',
   },
   {
     q: 'Is it free? Do I need an account?',

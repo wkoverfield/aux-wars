@@ -227,6 +227,11 @@ body {
   opacity: 85%;
 }
 
+/* Shorter rows for a crowded list (the shared screen past 8 players). */
+.lobby-players-compact .lobby-player {
+  padding: 0.375rem 1rem;
+}
+
 .ready {
   color: #68d570;
   font-weight: bold;

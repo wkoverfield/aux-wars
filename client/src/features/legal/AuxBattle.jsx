@@ -66,7 +66,7 @@ export default function AuxBattle() {
 
         <h2 className="text-xl font-bold mt-10 mb-4">What you need</h2>
         <p className="text-sm text-gray-300 leading-relaxed">
-          2 to 8 players, each with a phone or a computer. It&apos;s free, with no account and no
+          2 to 12 players, each with a phone or a computer. It&apos;s free, with no account and no
           download. One person hosts a room and shares the code, and everyone else joins with it.
         </p>
 

@@ -110,7 +110,7 @@ function CountdownPill({ deadline }) {
 export function ScreenLobby({ code, room, players }) {
   const portrait = usePortrait();
   const qr = useQrDataUrl(screenJoinUrl(code));
-  const cap = room?.settings?.hostPro ? 50 : 8;
+  const cap = room?.settings?.hostPro ? 50 : 12;
   const seated = players.filter((p) => !p.isWaiting);
   const qrBox = (size) => (
     <div className="rounded-xl bg-white flex items-center justify-center" style={{ width: size, height: size }}>
@@ -131,7 +131,8 @@ export function ScreenLobby({ code, room, players }) {
         <p className="text-3xl">Players</p>
         <p className="text-2xl text-gray-400 tabular-nums">{seated.length}/{cap}</p>
       </div>
-      <div className={`grid grid-cols-2 gap-3 content-start overflow-hidden flex-1 min-h-0 ${portrait ? "text-2xl" : "text-xl"}`}>
+      {/* Past 8 players the rows tighten so a full room fits a 720p screen. */}
+      <div className={`grid grid-cols-2 content-start overflow-hidden flex-1 min-h-0 ${seated.length > 8 ? "gap-1.5 lobby-players-compact" : "gap-3"} ${portrait ? "text-2xl" : seated.length > 8 ? "text-lg" : "text-xl"}`}>
         {seated.map((p) => (
           <PlayerBox
             key={p.playerId || p._id}
@@ -433,12 +434,12 @@ export function ScreenResults({ code, room }) {
             <p className={`mt-1 truncate max-w-full ${portrait ? "text-3xl" : "text-2xl"}`}>{winner.name}</p>
             <p className={`text-gray-300 truncate max-w-full ${portrait ? "text-2xl" : "text-xl"}`}>{winner.artist}</p>
           </motion.div>
-          {/* A full room (8) does not fit one column beside the winner on a wide screen. */}
-          <div className={`flex-1 min-w-0 overflow-hidden ${portrait ? "flex flex-col gap-2" : rest.length > 5 ? "grid grid-cols-2 content-start gap-3" : "flex flex-col gap-3"}`}>
+          {/* More than five do not fit one column beside the winner on a wide screen; past eight the rows tighten too. */}
+          <div className={`flex-1 min-w-0 overflow-hidden ${portrait ? "flex flex-col gap-2" : rest.length > 8 ? "grid grid-cols-2 content-start gap-2" : rest.length > 5 ? "grid grid-cols-2 content-start gap-3" : "flex flex-col gap-3"}`}>
             {rest.map((s, i) => (
               <motion.div
                 key={s.songId || i}
-                className={`flex items-center gap-5 rounded-lg bg-[#242424]/85 px-4 ${portrait ? "py-2" : "py-3"}`}
+                className={`flex items-center gap-5 rounded-lg bg-[#242424]/85 px-4 ${portrait || rest.length > 8 ? "py-2" : "py-3"}`}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.4, delay: 0.5 + i * 0.1 }}
