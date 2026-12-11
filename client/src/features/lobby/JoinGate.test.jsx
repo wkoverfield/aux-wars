@@ -104,12 +104,12 @@ describe("JoinGate", () => {
   });
 
   it("shows the server's reason and creates no session when the join is refused", async () => {
-    joinGame.mockResolvedValue({ success: false, message: "Room is full (max 8 players)" });
+    joinGame.mockResolvedValue({ success: false, message: "Room is full (max 12 players)" });
     renderGate();
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam" } });
     fireEvent.click(screen.getByRole("button", { name: "Join game" }));
 
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Room is full (max 8 players)"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Room is full (max 12 players)"));
     expect(screen.getByTestId("session").textContent).toBe("none");
     expect(screen.getByRole("button", { name: "Join game" }).disabled).toBe(false);
   });

@@ -16,7 +16,7 @@ function now() {
 
 // Player caps: free rooms are capped at 8; rooms hosted with the pro pack get a
 // much higher cap (effectively unlimited for a party, while protecting the backend).
-const FREE_PLAYER_CAP = 8;
+const FREE_PLAYER_CAP = 12;
 const PRO_PLAYER_CAP = 50;
 const MIN_SELECTED_PROMPTS = 5;
 const MAX_SELECTED_PROMPTS = 50;
